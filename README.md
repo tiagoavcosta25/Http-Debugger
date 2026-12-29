@@ -1,6 +1,6 @@
 # HTTP Debugger
 
-A local HTTP debugger for internal services and webhooks. Inspect related requests and responses on one timeline, replay a call with different inputs, or mock a response to test a fix.
+An HTTP debugger for internal services and webhooks, starting with local development. Inspect related requests and responses on one timeline, replay a call with different inputs, or mock a response to test a fix.
 
 > **Design stage.** The first prototype will be a local reverse proxy with in-memory capture.
 
@@ -30,8 +30,9 @@ To check whether that caused the crash, you could mock the next `POST /quote` re
 
 ## How it works
 
-Point the application’s service URLs at the local reverse proxy.
-It forwards each request to its configured destination, returns the service’s response to the application, and keeps a sanitized copy for inspection.
+Route the service calls you want to inspect through a local reverse proxy.
+It forwards each request to a configured destination and returns the response to the application.
+A separate capture path supplies the inspection timeline.
 
 ```mermaid
 flowchart LR
@@ -39,13 +40,13 @@ flowchart LR
     Proxy <--> Catalog["Catalog"]
     Proxy <--> Pricing["Pricing"]
     Proxy <--> Stock["Stock"]
-    Proxy -.->|"Sanitized copy"| Store[("Local captures")]
+    Proxy -.->|"Capture policy"| Store[("Local captures")]
     Store --> UI["Inspection timeline"]
 ```
 
 - Only calls routed through the proxy are visible.
 - A shared correlation ID lets you group related calls, even when they overlap.
-- Request and response body capture is opt-in.
+- The prototype uses synthetic payloads.
 
 ## Planned features
 

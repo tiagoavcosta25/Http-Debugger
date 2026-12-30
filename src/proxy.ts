@@ -1,6 +1,10 @@
 import http, { type IncomingHttpHeaders } from 'node:http';
 import https from 'node:https';
 
+type Options = {
+  timeoutMs?: number;
+};
+
 const hopByHopHeaders = [
   'connection',
   'keep-alive',
@@ -46,7 +50,26 @@ function openUpstreamRequest(upstream: URL, request: http.IncomingMessage) {
   });
 }
 
-export function createProxy(upstream: URL) {
+function watchConnection(request: http.ClientRequest, timeoutMs: number, onTimeout: () => void) {
+  // The socket inactivity timeout only starts after the connection is established.
+  const connectTimer = setTimeout(onTimeout, timeoutMs);
+  const clearConnectTimer = () => clearTimeout(connectTimer);
+
+  request.once('socket', socket => {
+    if (socket.connecting) {
+      socket.once('connect', clearConnectTimer);
+    } else {
+      clearConnectTimer();
+    }
+  });
+
+  request.setTimeout(timeoutMs, onTimeout);
+  return clearConnectTimer;
+}
+
+export function createProxy(upstream: URL, options: Options = {}) {
+  const { timeoutMs = 30_000 } = options;
+
   return http.createServer((clientRequest, clientResponse) => {
     const path = clientRequest.url;
     if (!path?.startsWith('/') && path !== '*') {
@@ -56,6 +79,7 @@ export function createProxy(upstream: URL) {
     }
 
     const upstreamRequest = openUpstreamRequest(upstream, clientRequest);
+    const clearConnectTimer = watchConnection(upstreamRequest, timeoutMs, onTimeout);
 
     let upstreamResponse: http.IncomingMessage | undefined;
     let finished = false;
@@ -72,23 +96,39 @@ export function createProxy(upstream: URL) {
       if (finished) return;
 
       finished = true;
+      clearConnectTimer();
 
       if (failed || !upstreamRequest.writableFinished) {
         cancelUpstream();
       }
     }
 
-    function onUpstreamError() {
+    function sendGatewayError(status: number, message: string) {
+      const headers = { 'content-type': 'text/plain' };
+
+      clientResponse.writeHead(status, headers);
+      clientResponse.end(message);
+    }
+
+    function onUpstreamFailure(status: number, message: string) {
       if (finished) return;
 
       if (clientResponse.headersSent) {
+        finish(true);
         clientResponse.destroy();
-      } else {
-        clientResponse.writeHead(502, { 'content-type': 'text/plain' });
-        clientResponse.end('Bad Gateway');
+        return;
       }
 
+      sendGatewayError(status, message);
       finish(true);
+    }
+
+    function onTimeout() {
+      onUpstreamFailure(504, 'Gateway Timeout');
+    }
+
+    function onUpstreamError() {
+      onUpstreamFailure(502, 'Bad Gateway');
     }
 
     function onClientDisconnect() {
@@ -97,6 +137,7 @@ export function createProxy(upstream: URL) {
 
     function forwardResponse(reply: http.IncomingMessage) {
       upstreamResponse = reply;
+      reply.on('timeout', onTimeout);
       reply.on('error', onUpstreamError);
 
       const status = reply.statusCode!;

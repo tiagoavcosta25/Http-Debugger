@@ -20,10 +20,13 @@ async function listen(t: TestContext, server: http.Server) {
   return new URL(`http://127.0.0.1:${address.port}`);
 }
 
-export async function startProxy(t: TestContext) {
+export async function startProxy(
+  t: TestContext,
+  options: { timeoutMs?: number } = {},
+) {
   const server = http.createServer();
   const upstreamUrl = await listen(t, server);
-  const proxy = await listen(t, createProxy(upstreamUrl));
+  const proxy = await listen(t, createProxy(upstreamUrl, options));
 
   return { upstreamUrl, server, proxy };
 }

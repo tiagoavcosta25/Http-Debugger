@@ -1,8 +1,10 @@
 import http, { type IncomingHttpHeaders } from 'node:http';
 import https from 'node:https';
+import { CaptureStore, type Outcome } from './capture.ts';
 
 type Options = {
   timeoutMs?: number;
+  captures?: CaptureStore;
 };
 
 const hopByHopHeaders = [
@@ -68,7 +70,7 @@ function watchConnection(request: http.ClientRequest, timeoutMs: number, onTimeo
 }
 
 export function createProxy(upstream: URL, options: Options = {}) {
-  const { timeoutMs = 30_000 } = options;
+  const { timeoutMs = 30_000, captures = new CaptureStore() } = options;
 
   return http.createServer((clientRequest, clientResponse) => {
     const path = clientRequest.url;
@@ -78,6 +80,7 @@ export function createProxy(upstream: URL, options: Options = {}) {
       return;
     }
 
+    const capture = captures.start(clientRequest);
     const upstreamRequest = openUpstreamRequest(upstream, clientRequest);
     const clearConnectTimer = watchConnection(upstreamRequest, timeoutMs, onTimeout);
 
@@ -92,15 +95,17 @@ export function createProxy(upstream: URL, options: Options = {}) {
       upstreamResponse?.destroy();
     }
 
-    function finish(failed = false) {
+    function finish(outcome: Outcome = {}) {
       if (finished) return;
 
       finished = true;
       clearConnectTimer();
 
-      if (failed || !upstreamRequest.writableFinished) {
+      if (outcome.failure || !upstreamRequest.writableFinished) {
         cancelUpstream();
       }
+
+      capture.finish(outcome);
     }
 
     function sendGatewayError(status: number, message: string) {
@@ -108,19 +113,22 @@ export function createProxy(upstream: URL, options: Options = {}) {
 
       clientResponse.writeHead(status, headers);
       clientResponse.end(message);
+
+      capture.recordResponse(status, headers);
+      capture.recordResponseChunk(Buffer.from(message));
     }
 
     function onUpstreamFailure(status: number, message: string) {
       if (finished) return;
 
       if (clientResponse.headersSent) {
-        finish(true);
+        finish({ failure: message, responseInterrupted: true });
         clientResponse.destroy();
         return;
       }
 
       sendGatewayError(status, message);
-      finish(true);
+      finish({ failure: message });
     }
 
     function onTimeout() {
@@ -132,7 +140,7 @@ export function createProxy(upstream: URL, options: Options = {}) {
     }
 
     function onClientDisconnect() {
-      finish(true);
+      finish({ failure: 'Client disconnected', responseInterrupted: true });
     }
 
     function forwardResponse(reply: http.IncomingMessage) {
@@ -143,6 +151,8 @@ export function createProxy(upstream: URL, options: Options = {}) {
       const status = reply.statusCode!;
       clientResponse.writeHead(status, endToEndHeaders(reply.headers));
 
+      capture.recordResponse(status, reply.headers);
+      reply.on('data', capture.recordResponseChunk);
       reply.pipe(clientResponse);
     }
 

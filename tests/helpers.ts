@@ -3,6 +3,7 @@ import { once } from 'node:events';
 import http from 'node:http';
 import { text } from 'node:stream/consumers';
 import type { TestContext } from 'node:test';
+import { CaptureStore, type CapturedMessage } from '../src/capture.ts';
 import { createProxy } from '../src/proxy.ts';
 
 async function listen(t: TestContext, server: http.Server) {
@@ -22,13 +23,14 @@ async function listen(t: TestContext, server: http.Server) {
 
 export async function startProxy(
   t: TestContext,
-  options: { timeoutMs?: number } = {},
+  options: { captures?: CaptureStore; timeoutMs?: number } = {},
 ) {
+  const { captures = new CaptureStore(), timeoutMs } = options;
   const server = http.createServer();
   const upstreamUrl = await listen(t, server);
-  const proxy = await listen(t, createProxy(upstreamUrl, options));
+  const proxy = await listen(t, createProxy(upstreamUrl, { captures, timeoutMs }));
 
-  return { upstreamUrl, server, proxy };
+  return { upstreamUrl, server, proxy, captures };
 }
 
 export async function send(url: URL, options: http.RequestOptions & { body?: string } = {}) {
@@ -44,4 +46,15 @@ export async function send(url: URL, options: http.RequestOptions & { body?: str
     headers: response.headers,
     body: await text(response),
   };
+}
+
+export function capturedText(message: CapturedMessage) {
+  return Buffer.concat(message.chunks).toString('utf8');
+}
+
+// Let the test choose when to respond after the entire upload has arrived.
+export async function receiveUpload(server: http.Server) {
+  const [request, response] = await once(server, 'request');
+  await text(request);
+  return response as http.ServerResponse;
 }

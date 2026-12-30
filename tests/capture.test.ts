@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { formatExchange } from '../src/inspector.ts';
 import { capturedText, receiveUpload, send, startProxy } from './helpers.ts';
 
 test('records the quote, its timing and the unexpected null price', async t => {
-  const { server, proxy, captures } = await startProxy(t);
+  const { server, proxy, upstreamUrl, captures } = await startProxy(t);
 
   server.on('request', (request, response) => {
     response.setHeader('content-type', 'application/json');
@@ -23,8 +24,10 @@ test('records the quote, its timing and the unexpected null price', async t => {
   assert.equal(quote.correlationId, undefined);
   assert.ok(Number.isFinite(Date.parse(quote.startedAt)));
   assert.ok(quote.durationMs >= 0);
-  assert.ok(quote.response);
-  assert.equal(capturedText(quote.response), '{"currency":"EUR","amount":null}');
+
+  const output = formatExchange(upstreamUrl.origin, quote);
+  assert.match(output, /"sku": "A17"/);
+  assert.match(output, /"amount": null/);
 });
 
 test('pairs overlapping quotes even when the second completes first', { timeout: 3000 }, async t => {
@@ -62,8 +65,8 @@ test('pairs overlapping quotes even when the second completes first', { timeout:
   assert.equal(capturedText(b22.response), '{"amount":12.50}');
 });
 
-test('masks credential headers in storage', async t => {
-  const { server, proxy, captures } = await startProxy(t);
+test('masks credential headers in storage and terminal output', async t => {
+  const { server, proxy, upstreamUrl, captures } = await startProxy(t);
 
   server.on('request', (request, response) => {
     response.setHeader('set-cookie', 'id=secret');
@@ -80,13 +83,16 @@ test('masks credential headers in storage', async t => {
   });
 
   const [exchange] = captures.recent;
+  const output = formatExchange(upstreamUrl.origin, exchange);
 
   assert.deepEqual(result.headers['set-cookie'], ['id=secret']);
   assert.doesNotMatch(JSON.stringify(exchange), /secret/);
+  assert.doesNotMatch(output, /secret/);
+  assert.equal(output.match(/\[REDACTED\]/g)?.length, 5);
 });
 
 test('caps both captured bodies at 64 KiB and forwards every byte', async t => {
-  const { server, proxy, captures } = await startProxy(t);
+  const { server, proxy, upstreamUrl, captures } = await startProxy(t);
 
   server.on('request', (request, response) => {
     response.setHeader('content-type', 'text/plain');
@@ -104,4 +110,7 @@ test('caps both captured bodies at 64 KiB and forwards every byte', async t => {
     assert.equal(Buffer.concat(message.chunks).length, 64 * 1024);
     assert.equal(message.incomplete, 'body size limit');
   }
+
+  const output = formatExchange(upstreamUrl.origin, exchange);
+  assert.match(output, /Incomplete: body size limit/);
 });

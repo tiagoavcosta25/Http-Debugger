@@ -1,10 +1,11 @@
 import http, { type IncomingHttpHeaders } from 'node:http';
 import https from 'node:https';
-import { CaptureStore, type Outcome } from './capture.ts';
+import { CaptureStore, type Exchange, type Outcome } from './capture.ts';
 
 type Options = {
   timeoutMs?: number;
   captures?: CaptureStore;
+  inspect?: (exchange: Exchange) => void;
 };
 
 const hopByHopHeaders = [
@@ -69,8 +70,16 @@ function watchConnection(request: http.ClientRequest, timeoutMs: number, onTimeo
   return clearConnectTimer;
 }
 
+function inspectSafely(exchange: Exchange, inspect: (exchange: Exchange) => void) {
+  try {
+    inspect(exchange);
+  } catch {
+    // A broken terminal must not interrupt forwarding.
+  }
+}
+
 export function createProxy(upstream: URL, options: Options = {}) {
-  const { timeoutMs = 30_000, captures = new CaptureStore() } = options;
+  const { timeoutMs = 30_000, captures = new CaptureStore(), inspect } = options;
 
   return http.createServer((clientRequest, clientResponse) => {
     const path = clientRequest.url;
@@ -105,7 +114,8 @@ export function createProxy(upstream: URL, options: Options = {}) {
         cancelUpstream();
       }
 
-      capture.finish(outcome);
+      const exchange = capture.finish(outcome);
+      if (exchange && inspect) inspectSafely(exchange, inspect);
     }
 
     function sendGatewayError(status: number, message: string) {

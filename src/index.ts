@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs';
 import { createProxy } from './proxy.ts';
+import { formatExchange } from './inspector.ts';
 
 if (existsSync('.env')) {
   process.loadEnvFile();
@@ -19,7 +20,17 @@ if (!isHttp || !isOriginOnly) {
   throw new Error('UPSTREAM_URL must be an HTTP or HTTPS origin, e.g. http://127.0.0.1:4102');
 }
 
-const server = createProxy(upstream);
+process.stdout.on('error', () => {
+  // Keep serving requests if the terminal or output pipe closes.
+});
+
+const server = createProxy(upstream, {
+  inspect(exchange) {
+    if (!process.stdout.writable || process.stdout.writableNeedDrain) return;
+
+    console.log(formatExchange(upstream.origin, exchange));
+  },
+});
 
 server.listen(port, '127.0.0.1', () => {
   console.log(`Listening at http://127.0.0.1:${port} → ${upstream.origin}`);

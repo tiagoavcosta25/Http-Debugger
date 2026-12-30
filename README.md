@@ -58,3 +58,10 @@ flowchart LR
 ## Tech stack
 
 The proposed stack is **Node.js and TypeScript** for the proxy, **React** for the dashboard and **SQLite** for optional local history.
+
+## Documentation
+
+- [Requirements](docs/requirements.md) — Expected behavior and verification scenarios.
+- [Architecture](docs/architecture.md) — Request forwarding, capture lifecycle, and storage.
+- [Open design decisions](docs/open-decisions.md) — Technical trade-offs and unresolved questions.
+- [Roadmap](docs/roadmap.md) — Development milestones and acceptance criteria.

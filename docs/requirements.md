@@ -1,7 +1,7 @@
 # Requirements
 
 A product page crashes even though every service returned `200 OK`.
-A developer should be able to find the faulty response and see exactly what the application received.
+A developer should be able to find the faulty response, inspect the captured data and see whether anything was filtered out or missing from the capture.
 
 The prototype starts with one service and a terminal.
 The inspection MVP extends that workflow to several services and a browser timeline.
@@ -38,6 +38,10 @@ The terminal should show the captured request and the unexpected `null`.
 Repeat the call with the capture store unavailable.
 The client should still receive the complete response, and the dropped-capture count should increase.
 
+With capture available again, send two overlapping `POST /quote` requests with the same correlation ID.
+Send `A17` first, but have the service return a numeric price for `B22` before returning `null` for `A17`.
+The terminal should show two distinct exchange IDs, each with the correct request and response.
+
 ## Inspection MVP
 
 The dashboard should help a developer narrow a page failure down to one service call.
@@ -46,17 +50,17 @@ The fixtures below run locally so the same checks can run offline.
 
 - **Timeline.** Show calls in start-time order, including their duration, overlap, service name and outcome.
 - **Correlation.** Filter calls by `X-Correlation-ID`. Keep calls without an ID individually accessible.
-- **Details.** Show captured headers and bodies. Make it clear whether the service returned a JSON `null`, a filter removed a field or the debugger captured only part of the body.
+- **Details.** Load captured headers and bodies when a developer opens an exchange. Distinguish a JSON `null` returned by the service from filtered fields and incomplete captures.
 - **Session controls.** Show dropped captures and let developers clear completed exchanges while new traffic continues to flow.
 
 ### How to verify the timeline
 
 Use the three services from the [product page example](../README.md#three-successful-calls-one-broken-page) with synthetic data and JSON inspection enabled.
 
-1. Send the catalog, pricing and stock requests for `A17` with correlation ID `demo-42`.
-2. While those calls are in flight, request a price for `B22` under `demo-43`. Have the service return a numeric price for this item.
-3. Filter by `demo-42`. Exactly three exchanges should appear. Opening the pricing call should reveal `"amount": null` for `A17`.
-4. Clear the filter. The `B22` response should still be available as a separate exchange.
+1. Start a fresh session. Send the catalog, pricing and stock requests for `A17` with `X-Correlation-ID: demo-1`.
+2. While the first quote is in flight, request a price for `B22` with `X-Correlation-ID: demo-2`. Have the service return a numeric price for this item.
+3. Once all four calls finish, filter by `demo-1`. Exactly three exchanges should appear. Opening the pricing call should reveal `"amount": null` for `A17`.
+4. Clear the filter. All four exchanges should appear. Open the `B22` exchange and verify its numeric price.
 
 ## Constraints for both stages
 

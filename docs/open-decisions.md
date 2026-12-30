@@ -1,6 +1,6 @@
 # Open design decisions
 
-The first prototype only needs to forward one request to a local pricing service.
+The first prototype needs to handle concurrent requests to a single local pricing service.
 Things get more interesting when a backend talks to 30 services, a developer wants to inspect just three of them, and one runs in a remote development environment.
 
 These are the five decisions still open. The examples below illustrate possible designs.

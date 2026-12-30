@@ -1,6 +1,6 @@
 # Roadmap
 
-HTTP Debugger is in the design stage.
+HTTP Debugger has a working local proxy prototype.
 The first two milestones take the project from inspecting a single HTTP exchange in a terminal to diagnosing a page failure across several services.
 
 ## 1. Working proxy
@@ -8,10 +8,10 @@ The first two milestones take the project from inspecting a single HTTP exchange
 Start with one local pricing service.
 The goal is to prove that developers can inspect an exchange without changing what the application receives.
 
-- [ ] Set up a Node.js and TypeScript proxy with a local `POST /quote` test service.
-- [ ] Stream requests and responses, keep recent captures in memory and display them in the terminal.
-- [ ] Test overlapping calls, upstream errors and capture failures.
-- [ ] Add verified setup and run instructions to the README.
+- [x] Set up a Node.js and TypeScript proxy with a local `POST /quote` test service.
+- [x] Stream requests and responses, keep recent captures in memory and display them in the terminal.
+- [x] Test overlapping calls, upstream errors and capture failures.
+- [x] Add verified setup and run instructions to the README.
 
 **Done when** the [forwarding checks](requirements.md#how-to-verify-forwarding) pass, including overlapping calls with the same correlation ID and a failed capture write.
 

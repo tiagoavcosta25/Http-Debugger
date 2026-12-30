@@ -7,9 +7,12 @@
     "node": ">=22.18.0"
   },
   "scripts": {
+    "dev": "node --watch src/index.ts",
     "demo": "node demo/pricing.ts",
     "build": "tsc",
-    "typecheck": "tsc --noEmit"
+    "start": "node dist/src/index.js",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test --test-reporter=spec tests/*.test.ts"
   },
   "devDependencies": {
     "@types/node": "^22.18.0",

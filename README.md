@@ -1,8 +1,10 @@
 # HTTP Debugger
 
-An HTTP debugger for internal services and webhooks, starting with local development. Inspect related requests and responses on one timeline, replay a call with different inputs, or mock a response to test a fix.
+An HTTP debugger for internal services and webhooks, starting with local development.
+The goal is to help developers find the service call that broke a page and reproduce the failure without changing application code.
 
-> **Design stage.** The first prototype will be a local reverse proxy with in-memory capture.
+> **Design stage.** The first prototype will be a local reverse proxy with in-memory capture and terminal inspection for one service.
+> The inspection MVP will add a browser timeline across services. Replay, response mocking and webhook inspection are planned for later.
 
 ## Motivation
 
@@ -16,7 +18,7 @@ I started HTTP Debugger because I wanted to take that workflow from one project 
 
 Imagine a product page that crashes while formatting a price.
 All three services returned `200 OK`.
-Here’s what you’d see on the timeline for correlation ID `demo-1` with JSON capture enabled.
+With JSON capture enabled, you could filter the timeline by correlation ID `demo-1` and open each call to compare the responses.
 
 | Start | Request             | Status | Duration | Response                            |
 |------:|---------------------|-------:|---------:|-------------------------------------|
@@ -26,7 +28,7 @@ Here’s what you’d see on the timeline for correlation ID `demo-1` with JSON 
 
 The pricing service returned `null` **where the frontend expected a number**.
 
-To check whether that caused the crash, you could mock the next `POST /quote` response with `"amount": 12.50` and reload the page without touching the application code.
+Once response mocking is available, you could return `12.50` instead of `null` the next time the application requests a quote for `A17`. Reloading the page would let you check whether the missing price caused the crash.
 
 ## How it works
 
@@ -61,7 +63,5 @@ The proposed stack is **Node.js and TypeScript** for the proxy, **React** for th
 
 ## Documentation
 
-- [Requirements](docs/requirements.md) — Expected behavior and verification scenarios.
-- [Architecture](docs/architecture.md) — Request forwarding, capture lifecycle, and storage.
-- [Open design decisions](docs/open-decisions.md) — Technical trade-offs and unresolved questions.
-- [Roadmap](docs/roadmap.md) — Development milestones and acceptance criteria.
+[Architecture](docs/architecture.md) · [Requirements](docs/requirements.md) · [Roadmap](docs/roadmap.md) · [Open decisions](docs/open-decisions.md)
+
